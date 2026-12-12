@@ -128,6 +128,19 @@ h1.logo{font-size:104px;letter-spacing:10px;line-height:1;background:linear-grad
 #toast{position:absolute;left:50%;bottom:240px;transform:translateX(-50%);background:#000d;border:1px solid var(--line);border-radius:10px;padding:10px 22px;font-size:17px;z-index:50;opacity:0;transition:.3s;pointer-events:none;max-width:900px;text-align:center}
 #log{position:absolute;left:20px;top:118px;width:300px;z-index:15;font-size:14.5px;color:#d9c9a8;text-shadow:0 1px 4px #000;line-height:1.5;pointer-events:none}
 #log div{opacity:.92}
+.pv-up{color:#8df0ae}.pv-down{color:#ff7a66}
+.card.glow{border-color:var(--flame);box-shadow:0 14px 28px #000c,0 0 26px #ff7a29cc;animation:glowpulse .7s infinite alternate}
+@keyframes glowpulse{from{box-shadow:0 14px 28px #000c,0 0 12px #ff7a2988}to{box-shadow:0 14px 28px #000c,0 0 34px #ffb347}}
+#handbar.critical{box-shadow:inset 0 -46px 70px -30px #ff5a1f;animation:critpulse .6s infinite alternate}
+@keyframes critpulse{from{box-shadow:inset 0 -34px 54px -30px #ff5a1f88}to{box-shadow:inset 0 -58px 84px -26px #ff7a29}}
+#potions{position:absolute;left:30px;bottom:196px;display:flex;gap:10px;z-index:7}
+.potion{width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#3a2a1a,#170f09);border:2px solid var(--gold);display:grid;place-items:center;font-size:27px;cursor:pointer;box-shadow:0 8px 18px #000a;transition:.15s}
+.potion:hover{transform:translateY(-3px);box-shadow:0 12px 22px #000a,0 0 18px #f2c14e88}
+.potion.empty{border-color:#574433;opacity:.4;cursor:default;font-size:18px;color:#8a7455}
+#stage.shake{animation:shake .38s}
+@keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,-3px)}80%{transform:translate(5px,3px)}}
+.shockwave{position:absolute;left:62%;top:45%;width:60px;height:60px;border:6px solid #ffb347;border-radius:50%;transform:translate(-50%,-50%);z-index:36;pointer-events:none;animation:shock .7s ease-out forwards}
+@keyframes shock{from{width:60px;height:60px;opacity:.95}to{width:980px;height:980px;opacity:0;border-width:2px}}
 </style></head><body>
 <div id="wrap"><div id="stage"></div></div>
 <script>
@@ -149,32 +162,40 @@ const sfx={play:()=>tone(520,.1,'triangle',.1,300),hit:()=>tone(160,.16,'sawtoot
 /* ---------- cards ---------- */
 /* fx helpers are defined below; play(c,t) where c={id,up} t=enemy or null */
 const CARDS={
- strike:{name:'Ember Strike',cost:1,type:'attack',rarity:'starter',icon:'⚔',target:'enemy',desc:u=>`Deal <b>${u?9:6}</b> damage.`,play:(c,t)=>hitEnemy(t,u(c)?9:6)},
- guard:{name:'Ash Guard',cost:1,type:'skill',rarity:'starter',icon:'⛨',target:'self',desc:u=>`Gain <b>${u?8:5}</b> Block.`,play:c=>gainBlock(u(c)?8:5)},
- jab:{name:'Cinder Jab',cost:0,type:'attack',rarity:'common',icon:'✦',target:'enemy',desc:u=>`Deal <b>${u?5:3}</b> damage. Free ash!`,play:(c,t)=>hitEnemy(t,u(c)?5:3)},
- slash:{name:'Cinder Slash',cost:1,type:'attack',rarity:'common',icon:'☄',target:'enemy',desc:u=>`Deal <b>${u?11:8}</b> damage. Apply <b>${u?2:1} Burn</b>.`,play:(c,t)=>{hitEnemy(t,u(c)?11:8);applyStatus(t,'burn',u(c)?2:1)}},
- ashEdge:{name:'Ashen Edge',cost:1,type:'attack',rarity:'common',icon:'♨',target:'enemy',desc:u=>`Deal <b>${u?6:4} + your Ash</b> damage.`,play:(c,t)=>hitEnemy(t,(u(c)?6:4)+G.ash)},
- twin:{name:'Twin Flames',cost:1,type:'attack',rarity:'common',icon:'♊',target:'enemy',desc:u=>`Deal <b>${u?5:4}</b> damage <b>twice</b>.`,play:(c,t)=>{hitEnemy(t,u(c)?5:4);if(t.hp>0)hitEnemy(t,u(c)?5:4)}},
- cyclone:{name:'Cinder Cyclone',cost:2,type:'attack',rarity:'uncommon',icon:'🌀',target:'all',desc:u=>`Deal <b>${u?10:7}</b> damage to <b>ALL</b> enemies.`,play:c=>[...B.enemies].forEach(e=>hitEnemy(e,u(c)?10:7))},
- brand:{name:'Heavy Brand',cost:2,type:'attack',rarity:'uncommon',icon:'🔨',target:'enemy',desc:u=>`Deal <b>${u?19:14}</b> damage. Apply <b>2 Vulnerable</b>.`,play:(c,t)=>{hitEnemy(t,u(c)?19:14);applyStatus(t,'vuln',2)}},
- finalSpark:{name:'Final Spark',cost:2,type:'attack',rarity:'uncommon',icon:'💥',target:'enemy',desc:u=>`Deal <b>${u?13:10}</b> damage. If Ash ≥ 6, deal <b>double</b>.`,play:(c,t)=>hitEnemy(t,(u(c)?13:10)*(G.ash>=6?2:1))},
- supernova:{name:'SUPERNOVA',cost:3,type:'attack',rarity:'rare',icon:'☀',target:'all',desc:u=>`Deal <b>${u?25:18}</b> damage to <b>ALL</b>. Apply <b>3 Burn</b>.`,play:c=>[...B.enemies].forEach(e=>{hitEnemy(e,u(c)?25:18);applyStatus(e,'burn',3)})},
- execution:{name:'Pyre Execution',cost:2,type:'attack',rarity:'rare',icon:'⚖',target:'enemy',desc:u=>`Deal <b>${u?12:9}</b> damage. <b>Triple</b> if the enemy is Burning.`,play:(c,t)=>hitEnemy(t,(u(c)?12:9)*(t.burn>0?3:1))},
- veil:{name:'Ash Veil',cost:1,type:'skill',rarity:'common',icon:'🌫',target:'self',desc:u=>`Gain <b>${u?6:4} + your Ash</b> Block.`,play:c=>gainBlock((u(c)?6:4)+G.ash)},
+ strike:{name:'Ember Strike',cost:1,type:'attack',rarity:'starter',icon:'⚔',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg(u?9:6)}</b> damage.`,play:(c,t)=>hitEnemy(t,u(c)?9:6)},
+ guard:{name:'Ash Guard',cost:1,type:'skill',rarity:'starter',icon:'⛨',target:'self',desc:(u,p)=>`Gain <b>${p.blk(u?8:5)}</b> Block.`,play:c=>gainBlock(u(c)?8:5)},
+ jab:{name:'Cinder Jab',cost:0,type:'attack',rarity:'common',icon:'✦',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg(u?5:3)}</b> damage. Free ash!`,play:(c,t)=>hitEnemy(t,u(c)?5:3)},
+ slash:{name:'Cinder Slash',cost:1,type:'attack',rarity:'common',icon:'☄',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg(u?11:8)}</b> damage. Apply <b>${u?2:1} Burn</b>.`,play:(c,t)=>{hitEnemy(t,u(c)?11:8);applyStatus(t,'burn',u(c)?2:1)}},
+ ashEdge:{name:'Ashen Edge',cost:1,type:'attack',rarity:'common',icon:'♨',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg((u?6:4)+p.ash)}</b> damage — ${u?6:4} + your Ash.`,play:(c,t)=>hitEnemy(t,(u(c)?6:4)+G.ash)},
+ twin:{name:'Twin Flames',cost:1,type:'attack',rarity:'common',icon:'♊',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg(u?5:4)}</b> damage <b>twice</b>.`,play:(c,t)=>{hitEnemy(t,u(c)?5:4);if(t.hp>0)hitEnemy(t,u(c)?5:4)}},
+ cyclone:{name:'Cinder Cyclone',cost:2,type:'attack',rarity:'uncommon',icon:'🌀',target:'all',desc:(u,p)=>`Deal <b>${p.dmg(u?10:7)}</b> damage to <b>ALL</b> enemies.`,play:c=>[...B.enemies].forEach(e=>hitEnemy(e,u(c)?10:7))},
+ brand:{name:'Heavy Brand',cost:2,type:'attack',rarity:'uncommon',icon:'🔨',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg(u?19:14)}</b> damage. Apply <b>2 Vulnerable</b>.`,play:(c,t)=>{hitEnemy(t,u(c)?19:14);applyStatus(t,'vuln',2)}},
+ finalSpark:{name:'Final Spark',cost:2,type:'attack',rarity:'uncommon',icon:'💥',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg((u?13:10)*(p.ash>=6?2:1))}</b> damage. If Ash ≥ 6, deal <b>double</b>.`,play:(c,t)=>hitEnemy(t,(u(c)?13:10)*(G.ash>=6?2:1))},
+ supernova:{name:'SUPERNOVA',cost:3,type:'attack',rarity:'rare',icon:'☀',target:'all',desc:(u,p)=>`Deal <b>${p.dmg(u?25:18)}</b> damage to <b>ALL</b>. Apply <b>3 Burn</b>.`,play:c=>[...B.enemies].forEach(e=>{hitEnemy(e,u(c)?25:18);applyStatus(e,'burn',3)})},
+ execution:{name:'Pyre Execution',cost:2,type:'attack',rarity:'rare',icon:'⚖',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg((u?12:9)*(p.target&&p.target.burn>0?3:1))}</b> damage. <b>Triple</b> if the enemy is Burning.`,play:(c,t)=>hitEnemy(t,(u(c)?12:9)*(t.burn>0?3:1))},
+ veil:{name:'Ash Veil',cost:1,type:'skill',rarity:'common',icon:'🌫',target:'self',desc:(u,p)=>`Gain <b>${p.blk((u?6:4)+p.ash)}</b> Block — ${u?6:4} + your Ash.`,play:c=>gainBlock((u(c)?6:4)+G.ash)},
  secondWind:{name:'Second Wind',cost:1,type:'skill',rarity:'common',icon:'🍃',target:'self',desc:u=>`Draw <b>${u?3:2}</b> cards.`,play:c=>drawCards(u(c)?3:2)},
  stoke:{name:'Stoke the Fire',cost:0,type:'skill',rarity:'common',icon:'🔥',target:'self',desc:u=>`Gain <b>1 Energy</b>. Add <b>${u?3:2} Ash</b>.`,play:c=>{B.energy+=1;addAsh(u(c)?3:2)}},
  fan:{name:'Fan the Flames',cost:1,type:'skill',rarity:'uncommon',icon:'🪭',target:'self',desc:u=>`Draw <b>${u?2:1}</b>. Add <b>2 Ash</b>.`,play:c=>{drawCards(u(c)?2:1);addAsh(2)}},
- ironbark:{name:'Ironbark Wall',cost:2,type:'skill',rarity:'uncommon',icon:'🛡',target:'self',desc:u=>`Gain <b>${u?16:12}</b> Block.`,play:c=>gainBlock(u(c)?16:12)},
- smoke:{name:'Smoke Bomb',cost:1,type:'skill',rarity:'uncommon',icon:'💨',target:'all',desc:u=>`Apply <b>${u?2:1} Weak</b> to ALL enemies. Gain <b>4 Block</b>.`,play:c=>{B.enemies.forEach(e=>applyStatus(e,'weak',u(c)?2:1));gainBlock(4)}},
+ ironbark:{name:'Ironbark Wall',cost:2,type:'skill',rarity:'uncommon',icon:'🛡',target:'self',desc:(u,p)=>`Gain <b>${p.blk(u?16:12)}</b> Block.`,play:c=>gainBlock(u(c)?16:12)},
+ smoke:{name:'Smoke Bomb',cost:1,type:'skill',rarity:'uncommon',icon:'💨',target:'all',desc:(u,p)=>`Apply <b>${u?2:1} Weak</b> to ALL enemies. Gain <b>${p.blk(4)} Block</b>.`,play:c=>{B.enemies.forEach(e=>applyStatus(e,'weak',u(c)?2:1));gainBlock(4)}},
  chant:{name:'War Chant',cost:1,type:'power',rarity:'uncommon',icon:'📣',target:'self',desc:u=>`Gain <b>${u?3:2} Strength</b> this battle.`,play:c=>{G.str+=u(c)?3:2;log(`Strength +${u(c)?3:2}`)}},
  kindle:{name:'Kindling',cost:0,type:'skill',rarity:'uncommon',icon:'🪵',target:'self',desc:u=>`If Ash ≥ 4, gain <b>${u?2:1} Energy</b> and draw <b>1</b>.`,play:c=>{if(G.ash>=4){B.energy+=u(c)?2:1;drawCards(1)}else toast('The fire is too low — Ash below 4.')}},
  phoenix:{name:'Phoenix Heart',cost:2,type:'power',rarity:'rare',icon:'🐦‍🔥',target:'self',desc:u=>`Detonations deal <b>+${u?10:6}</b> damage and heal you <b>4</b>.`,play:c=>{B.phoenix+=u(c)?10:6;log('Phoenix Heart beats!')}},
  furnace:{name:'Inner Furnace',cost:1,type:'power',rarity:'rare',icon:'🏭',target:'self',desc:u=>`At the start of your turn, add <b>${u?2:1} Ash</b>.`,play:c=>{B.furnace+=u(c)?2:1;log('The furnace roars to life.')}},
  rebirth:{name:'Rebirth',cost:2,type:'skill',rarity:'rare',icon:'🌅',target:'self',desc:u=>`Heal <b>${u?16:11}</b> HP. Add <b>3 Ash</b>.`,play:c=>{healPlayer(u(c)?16:11);addAsh(3)}},
  ignite:{name:'Ignite',cost:1,type:'skill',rarity:'common',icon:'🧨',target:'enemy',desc:u=>`Apply <b>${u?5:3} Burn</b>.`,play:(c,t)=>applyStatus(t,'burn',u(c)?5:3)},
+ ashWall:{name:'Ashen Bulwark',cost:1,type:'skill',rarity:'uncommon',icon:'🧱',target:'self',desc:(u,p)=>`Gain <b>${p.blk((u?3:2)*p.ash)}</b> Block — ${u?3:2} per Ash you hold.`,play:c=>gainBlock((u(c)?3:2)*G.ash)},
+ echo:{name:'Ember Echo',cost:1,type:'power',rarity:'rare',icon:'🔁',target:'self',desc:u=>`Whenever you <b>detonate</b>, draw <b>${u?3:2}</b> cards and gain <b>1 Energy</b>.`,play:c=>{B.echo+=u(c)?2:1;log('Your detonations will echo!')}},
+ quench:{name:'Quench',cost:0,type:'skill',rarity:'common',icon:'💧',target:'self',desc:u=>`Clear your Ash. Heal <b>${u?3:2}</b> HP per Ash cleared.`,play:c=>{const n=G.ash;G.ash=0;log(`You quench ${n} Ash into healing.`);healPlayer(n*(u(c)?3:2))}},
  bulwark:{name:'Bulwark Oath',cost:1,type:'power',rarity:'uncommon',icon:'🏰',target:'self',desc:u=>`Gain <b>${u?2:1} Dexterity</b>: Block cards give more.`,play:c=>{G.dex+=u(c)?2:1;log(`Dexterity +${u(c)?2:1}`)}},
 };
 const u=c=>c.up?1:0;
+const POTIONS={
+ heal:{icon:'🧪',name:'Ember Draught',desc:'Heal 12 HP',fn:()=>healPlayer(12)},
+ might:{icon:'💪',name:'Might Tonic',desc:'+2 Strength this battle',fn:()=>{G.str+=2;log('Might Tonic: Strength +2')}},
+ ash:{icon:'♨',name:'Ash Phial',desc:'+3 Ash — feed the detonation',fn:()=>addAsh(3)},
+};
 const POOL=Object.keys(CARDS).filter(id=>CARDS[id].rarity!=='starter');
 const RELICS={
  core:{icon:'🔶',name:'Ember Core',desc:'Start every battle with 3 Ash.'},
@@ -216,7 +237,7 @@ const ASH_MAX=8;
 let G=null,B=null,screen='title',selCard=-1,targetIdx=0,busy=false,logs=[];
 function newRun(s){
  seed=s>>>0;rngState=seed;
- G={hp:72,maxhp:72,gold:60,deck:[],relics:[],floor:0,ash:0,str:0,dex:0,kills:0,cardsPlayed:0,detonations:0,node:null,map:[],path:[],won:false};
+ G={hp:72,maxhp:72,gold:60,deck:[],relics:[],potions:['heal'],floor:0,ash:0,str:0,dex:0,kills:0,cardsPlayed:0,detonations:0,node:null,map:[],path:[],won:false};
  for(let i=0;i<5;i++)G.deck.push({id:'strike',up:0});
  for(let i=0;i<4;i++)G.deck.push({id:'guard',up:0});
  G.deck.push({id:'jab',up:0});G.deck.push({id:'stoke',up:0});
@@ -251,7 +272,8 @@ function log(m){logs.push(m);if(logs.length>6)logs.shift();const el=$('#log');if
 let toastTimer=null;
 function toast(m){const el=$('#toast');if(!el)return;el.textContent=m;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,2600)}
 function banner(m){const el=$('#banner');if(!el)return;el.textContent=m;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1300)}
-function floater(x,y,text,cls=''){const st=$('#stage');if(!st)return;const d=document.createElement('div');d.className='floater '+cls;d.textContent=text;d.style.left=x+'px';d.style.top=y+'px';st.appendChild(d);setTimeout(()=>d.remove(),1200)}
+function floater(x,y,text,cls='',size=34){const st=$('#stage');if(!st)return;const d=document.createElement('div');d.className='floater '+cls;d.textContent=text;d.style.left=x+'px';d.style.top=y+'px';d.style.fontSize=size+'px';st.appendChild(d);setTimeout(()=>d.remove(),1200)}
+function shake(){const st=$('#stage');if(!st)return;st.classList.remove('shake');void st.offsetWidth;st.classList.add('shake');setTimeout(()=>st.classList.remove('shake'),400)}
 function enemyPos(i){const els=document.querySelectorAll('.enemy');const el=els[i];if(!el)return{x:950,y:260};const r=el.getBoundingClientRect(),s=$('#stage').getBoundingClientRect(),sc=s.width/1280;return{x:(r.left-s.left+r.width/2)/sc,y:(r.top-s.top+70)/sc}}
 function heroPos(){return{x:215,y:300}}
 /* ---------- battle ---------- */
@@ -283,7 +305,8 @@ function startBattle(type){
  else if(floor<=1)ids=[pick(['imp','acolyte']),pick(['imp','hound'])];
  else if(floor<=3)ids=[pick(['hound','wraith','acolyte']),pick(['imp','hound','wraith'])];
  else ids=[pick(['wraith','hound']),pick(['acolyte','wraith']),pick(['imp','hound'])];
- B={type,enemies:ids.map(id=>makeEnemy(id,floor)),draw:shuffle(G.deck.map(c=>({...c}))),hand:[],discard:[],ashpile:[],energy:3,turn:1,phoenix:0,furnace:0,over:false};
+ B={type,enemies:ids.map(id=>makeEnemy(id,floor)),draw:shuffle(G.deck.map(c=>({...c}))),hand:[],discard:[],ashpile:[],energy:3,turn:1,phoenix:0,furnace:0,echo:0,over:false};
+ if(type==='elite'){const e=B.enemies[0];e.affix=pick(['thorns','fury','ward']);if(e.affix==='fury')e.str+=2;if(e.affix==='ward')e.block=15;log(`${e.name} bears the ${e.affix.toUpperCase()} affix!`)}
  G.ash=hasRelic('core')?3:0;G.str=0;G.dex=0;G.block=0;G.weak=0;G.vuln=0;
  B.enemies.forEach(rollIntent);
  screen='battle';selCard=-1;busy=false;
@@ -312,8 +335,10 @@ function hitEnemy(e,base){
  const blocked=Math.min(e.block,dmg);e.block-=blocked;dmg-=blocked;
  e.hp-=dmg;sfx.hit();
  const i=B.enemies.indexOf(e),p=enemyPos(i);
- floater(p.x,p.y,dmg>0?'-'+dmg:'Blocked','hurt');
- const el=document.querySelectorAll('.enemy')[i];if(el){el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),200)}
+ floater(p.x,p.y,dmg>0?'-'+dmg:'Blocked','hurt',clamp(28+dmg,30,66));
+ const el=document.querySelectorAll('.enemy')[i];if(el){el.style.transform=`translateX(${8+Math.min(30,dmg)}px)`;el.classList.add('hit');setTimeout(()=>{el.classList.remove('hit');el.style.transform=''},220)}
+ if(dmg>=18)shake();
+ if(e.affix==='thorns'&&dmg>0&&e.hp>0)hurtPlayer(2,'🌵 Thorns');
  log(`${e.name} takes ${dmg}${blocked?` (${blocked} blocked)`:''}.`);
  if(e.hp<=0){e.hp=0;G.kills++;sfx.die();log(`${e.name} crumbles to ash!`)}
 }
@@ -328,8 +353,10 @@ function detonate(){
  const dmg=14+B.phoenix+(hasRelic('crown')?5:0);
  sfx.boom();banner('💥 ASH DETONATION 💥');
  const fl=$('#flash');if(fl){fl.style.opacity=1;setTimeout(()=>fl.style.opacity=0,120)}
+ shake();const st=$('#stage');if(st){const w=document.createElement('div');w.className='shockwave';st.appendChild(w);setTimeout(()=>w.remove(),750)}
  log(`ASH DETONATION! ${dmg} damage to all enemies! Burned cards reform in your discard.`);B.discard.push(...B.ashpile);B.ashpile=[];
  [...B.enemies].forEach(e=>{if(e.hp>0){const saveStr=G.str,saveWeak=G.weak;G.str=0;G.weak=0;hitEnemy(e,dmg);G.str=saveStr;G.weak=saveWeak;applyStatus(e,'burn',2)}});
+ if(B.echo>0){drawCards(B.echo===1?2:3);B.energy+=1;log('Ember Echo: draw and +1 Energy!')}
  if(hasRelic('idol'))healPlayer(3);
  if(B.phoenix>0)healPlayer(4);
 }
@@ -376,7 +403,8 @@ function hurtPlayer(dmg,src){
  if(G.vuln>0)dmg=Math.floor(dmg*1.5);
  const blocked=Math.min(G.block,dmg);G.block-=blocked;dmg-=blocked;
  G.hp-=dmg;
- const p=heroPos();floater(p.x,p.y,dmg>0?'-'+dmg:'Blocked','hurt');
+ const p=heroPos();floater(p.x,p.y,dmg>0?'-'+dmg:'Blocked','hurt',clamp(28+dmg,30,60));
+ if(dmg>=14)shake();
  const h=$('#hero');if(h){h.classList.add('hit');setTimeout(()=>h.classList.remove('hit'),200)}
  log(`${src} hits you for ${dmg}${blocked?` (${blocked} blocked)`:''}.`);
  if(dmg>0)sfx.hit();
@@ -436,8 +464,19 @@ function showReward(){
  let gold=Math.round(ri(14,26)*(hasRelic('purse')?1.4:1)*(B.type==='elite'?2:1));
  G.gold+=gold;sfx.coin();
  if(hasRelic('boots'))healPlayer(4);
- reward={gold,cards:cardChoices(3,B.type==='elite'?0.15:0),relic:B.type==='elite'?grantRelic():null};
+ reward={gold,cards:cardChoices(3,B.type==='elite'?0.15:0),relic:B.type==='elite'?grantRelic():null,potion:B.type==='elite'?grantPotion():null};
  screen='reward';render();
+}
+function usePotion(i){
+ if(busy||!B||B.over||screen!=='battle')return;
+ const id=G.potions[i];if(!id)return;
+ G.potions.splice(i,1);sfx.coin();log(`You drink ${POTIONS[id].icon} ${POTIONS[id].name}.`);
+ POTIONS[id].fn();
+ if(!checkBattleEnd())render();
+}
+function grantPotion(){
+ if(G.potions.length>=2)return null;
+ const id=pick(Object.keys(POTIONS));G.potions.push(id);return id;
 }
 function takeCard(id){
  if(id){G.deck.push({id,up:0});toast(CARDS[id].name+' added to your deck!');sfx.coin()}
@@ -465,18 +504,37 @@ const EVENTS=[
 ];
 function makeEvent(){const e=pick(EVENTS);return{...e,result:null}}
 /* ---------- rendering ---------- */
+function previewCtx(inHand){
+ if(!inHand||!B)return{dmg:n=>n,blk:n=>n,ash:0,target:null};
+ const target=(selCard>=0&&B.enemies[targetIdx]&&B.enemies[targetIdx].hp>0)?B.enemies[targetIdx]:B.enemies.find(e=>e.hp>0);
+ const mark=(v,base)=>v===base?''+v:`<span class="${v>base?'pv-up':'pv-down'}">${v}</span>`;
+ return{ash:G.ash,target,
+  dmg:base=>{let d=base+G.str;if(G.weak>0)d=Math.floor(d*0.75);if(target&&target.vuln>0)d=Math.floor(d*1.5);return mark(Math.max(0,d),base)},
+  blk:base=>mark(base+G.dex,base)};
+}
+function cardGlow(c){
+ if(!B)return false;
+ if(c.id==='finalSpark')return G.ash>=6;
+ if(c.id==='kindle')return G.ash>=4;
+ if(c.id==='ashWall')return G.ash>=4;
+ if(c.id==='ashEdge'||c.id==='veil')return G.ash>=5;
+ if(c.id==='execution')return B.enemies.some(e=>e.hp>0&&e.burn>0);
+ if(c.id==='quench')return G.ash>=5;
+ return false;
+}
 function cardHTML(c,idx,opts={}){
  const d=CARDS[c.id];
  const rot=opts.fan?(idx-(opts.total-1)/2)*4.5:0;
  const lift=opts.fan?Math.abs(idx-(opts.total-1)/2)*7:0;
  const unplay=opts.inHand&&B.energy<d.cost?' unplayable':'';
  const sel=opts.inHand&&selCard===idx?' sel':'';
- return `<div class="card ${d.type} ${d.rarity}${unplay}${sel}" data-card="${idx}" style="transform:rotate(${rot}deg) translateY(${lift}px);z-index:${idx+1}" ${opts.onclick?`onclick="${opts.onclick}"`:''}>
+ const glow=opts.inHand&&cardGlow(c)?' glow':'';
+ return `<div class="card ${d.type} ${d.rarity}${unplay}${sel}${glow}" data-card="${idx}" style="transform:rotate(${rot}deg) translateY(${lift}px);z-index:${idx+1}" ${opts.onclick?`onclick="${opts.onclick}"`:''}>
   <div class="cost">${d.cost}</div>
   <div class="cname">${d.name}${c.up?'+':''}</div>
   <div class="art">${d.icon}</div>
   <div class="ctype">${d.type} · ${d.rarity}</div>
-  <div class="cdesc">${d.desc(c.up)}</div>
+  <div class="cdesc">${d.desc(c.up,previewCtx(opts.inHand))}</div>
   ${opts.inHand?`<div class="key">[${idx+1}]</div>`:''}
  </div>`;
 }
@@ -500,6 +558,7 @@ function statusChips(o,isHero){
  if(o.str>0)s+=`<span class="chip good">▲ Str ${o.str}</span>`;
  if(isHero&&G.dex>0)s+=`<span class="chip good">⛨ Dex ${G.dex}</span>`;
  if(!isHero&&o.block>0)s+=`<span class="chip">⛨ ${o.block}</span>`;
+ if(!isHero&&o.affix)s+=`<span class="chip bad">${o.affix==='thorns'?'🌵 THORNS 2':o.affix==='fury'?'😡 FURY +2 STR':'🛡 WARD 15'}</span>`;
  return s;
 }
 function renderBattle(){
@@ -515,7 +574,7 @@ function renderBattle(){
  const hand=B.hand.map((c,i)=>cardHTML(c,i,{fan:true,total:B.hand.length,inHand:true,onclick:`clickCard(${i})`})).join('');
  const ashPips=Array.from({length:ASH_MAX},(_,i)=>`<div class="ashpip ${i<G.ash?'on':''}">✦</div>`).join('');
  return `${topbar()}
- <div id="ashwrap"><div id="ashlabel">ASH METER — ${G.ash}/${ASH_MAX} · FULL = DETONATION</div>
+ <div id="ashwrap"><div id="ashlabel">ASH METER — ${G.ash}/${ASH_MAX} · ${G.ash>=ASH_MAX-1?'⚠ ONE CARD FROM DETONATION ⚠':'FULL = DETONATION'}</div>
  <div id="ashmeter" class="${G.ash>=ASH_MAX-1?'full':''}">${ashPips}</div></div>
  <div id="log">${logs.map(x=>`<div>${x}</div>`).join('')}</div>
  <div id="battlefield"><div class="ground"></div>
@@ -526,7 +585,8 @@ function renderBattle(){
   <div id="enemies">${enemies}</div>
  </div>
  ${targetable?`<div id="hint">Choose a target for ${CARDS[B.hand[selCard].id].name} — click an enemy, ←/→ + Enter, Esc to cancel</div>`:''}
- <div id="handbar">
+ <div id="handbar" class="${G.ash>=ASH_MAX-1?'critical':''}">
+  <div id="potions">${[0,1].map(i=>G.potions[i]?`<div class="potion" title="${POTIONS[G.potions[i]].name}: ${POTIONS[G.potions[i]].desc} (click to drink)" onclick="usePotion(${i})">${POTIONS[G.potions[i]].icon}</div>`:'<div class="potion empty" title="Empty potion slot — elites and shops refill it">·</div>').join('')}</div>
   <div id="energy"><div><div class="n">${B.energy}</div><div class="t">ENERGY</div></div></div>
   <div id="hand">${hand||'<div style="color:var(--dim);font-size:19px;padding-bottom:80px">No cards in hand — end your turn (Space)</div>'}</div>
   <button id="endturn" class="btn" onclick="endTurn()" ${busy?'disabled':''}>END TURN ⏭</button>
@@ -557,7 +617,7 @@ function renderMap(){
 function chooseNode(r,c){const n=G.map[r].find(x=>x.c===c);G.path.push(n);sfx.play();enterNode(n)}
 function renderReward(){
  return `${topbar()}<div class="panel centercol"><h2>VICTORY!</h2>
- <div class="sub">Spoils: <b style="color:var(--gold)">🪙 ${reward.gold} gold</b>${reward.relic?` · Relic: <b style="color:var(--flame)">${RELICS[reward.relic].icon} ${RELICS[reward.relic].name}</b> — ${RELICS[reward.relic].desc}`:''}</div>
+ <div class="sub">Spoils: <b style="color:var(--gold)">🪙 ${reward.gold} gold</b>${reward.relic?` · Relic: <b style="color:var(--flame)">${RELICS[reward.relic].icon} ${RELICS[reward.relic].name}</b> — ${RELICS[reward.relic].desc}`:''}${reward.potion?` · Potion: <b style="color:var(--gold)">${POTIONS[reward.potion].icon} ${POTIONS[reward.potion].name}</b> — ${POTIONS[reward.potion].desc}`:''}</div>
  <div class="sub" style="font-size:20px;color:var(--ink)">Add one card to your deck:</div>
  <div class="choices">${reward.cards.map(id=>cardHTML({id,up:0},0,{onclick:`takeCard('${id}')`})).join('')}</div>
  <button class="btn ghost" style="margin-top:26px" onclick="takeCard(null)">Skip — keep the deck lean</button></div>`;
@@ -584,10 +644,12 @@ function renderShop(){
  <div class="shoprow">${items}</div>
  <div style="display:flex;gap:16px;margin-top:24px">
   <button class="btn ghost" onclick="buyHeal()" >Heal 20 HP — 50 gold</button>
+  <button class="btn ghost" onclick="buyPotion()" ${G.potions.length>=2?'disabled':''}>🧪 Random potion — 40 gold</button>
   <button class="btn ghost" onclick="buyRemove()" ${shop.removed?'disabled':''}>Remove a random card — 75 gold</button>
   <button class="btn" onclick="screen='map';render()">Leave →</button></div></div>`;
 }
 function buyCard(i){const it=shop.cards[i];if(G.gold<it.price){toast('Not enough gold!');return}G.gold-=it.price;it.sold=true;G.deck.push({id:it.id,up:0});sfx.coin();render()}
+function buyPotion(){if(G.gold<40){toast('Not enough gold!');return}const id=grantPotion();if(!id){toast('Potion belt full!');return}G.gold-=40;sfx.coin();toast(POTIONS[id].icon+' '+POTIONS[id].name+' added to your belt.');render()}
 function buyHeal(){if(G.gold<50){toast('Not enough gold!');return}G.gold-=50;healPlayer(20);render()}
 function buyRemove(){if(G.gold<75){toast('Not enough gold!');return}G.gold-=75;shop.removed=true;const i=ri(0,G.deck.length-1);const[rm]=G.deck.splice(i,1);toast(CARDS[rm.id].name+' removed from your deck.');render()}
 function renderEvent(){
@@ -607,7 +669,7 @@ function renderTitle(){
  <div class="mechanic">Every card you play <b>burns to ash</b>. Fill the <b>Ash Meter</b> and it <b>💥 DETONATES</b> —<br>scorching every enemy at once — and your burned cards reform. Climb 8 floors. Kill <b>VORATH</b>.</div>
  <div style="margin-top:26px;display:flex;gap:16px"><button class="btn" style="font-size:24px;padding:16px 44px" onclick="startFromTitle()">▶ BEGIN THE CLIMB</button></div>
  <div class="controls">🖱 Click a card to play it · click an enemy to target &nbsp;|&nbsp; ⌨ 1–9 select card · ←/→ target · Enter play · Space end turn<br>
- Build your deck after every battle · elites drop relics · rest, shop and gamble on the way up</div>
+ Build your deck after every battle · elites drop relics + potions (🧪 click to drink) · glowing cards have their condition met</div>
  <div class="seedrow">Seed <input id="seedin" value="${seed}"> <span>(same seed = same climb)</span></div>
  </div>`;
 }
@@ -658,7 +720,7 @@ newRun(seed);screen='title';fit();render();
 const shot=params.get('shot');
 if(shot==='map'){let pn=G.map[0][1];G.path=[pn];for(let r=0;r<2;r++){pn=G.map[r+1][pn.next[0]];G.path.push(pn)}G.node=pn;G.path.forEach(n=>n.done=true);G.floor=3;G.hp=54;G.gold=132;G.relics=['core','boots'];G.deck.push({id:'slash',up:1},{id:'cyclone',up:0},{id:'veil',up:0});screen='map';render()}
 else if(shot==='cover'||shot==='boss'){
- G.floor=shot==='boss'?8:5;G.hp=shot==='boss'?41:58;G.gold=147;G.relics=['core','idol','crown'];
+ G.floor=shot==='boss'?8:5;G.hp=shot==='boss'?41:58;G.gold=147;G.relics=['core','idol','crown'];G.potions=['ash','might'];
  G.deck.push({id:'slash',up:1},{id:'cyclone',up:0},{id:'ashEdge',up:0},{id:'phoenix',up:0});
  startBattle(shot==='boss'?'boss':'elite');
  if(shot==='cover'){B.enemies.push(makeEnemy('wraith',5));B.enemies.forEach(rollIntent);
@@ -671,6 +733,6 @@ else if(shot==='cover'||shot==='boss'){
  setTimeout(()=>{floater(shot==='boss'?950:760,240,'-14','hurt');floater(shot==='boss'?1010:1010,200,'🔥 -3','hurt')},350);
 }
 else if(shot==='reward'){G.floor=4;G.hp=49;G.gold=186;G.relics=['core','lens'];reward={gold:38,cards:['supernova','phoenix','ashEdge'],relic:'crown'};G.relics.push('crown');screen='reward';render()}
-window.__game={get G(){return G},get B(){return B},get screen(){return screen},chooseNode,clickCard,clickEnemy,endTurn,takeCard,startFromTitle};
+window.__game={get G(){return G},get B(){return B},get screen(){return screen},chooseNode,clickCard,clickEnemy,endTurn,takeCard,startFromTitle,usePotion};
 </script>
 </body></html>
