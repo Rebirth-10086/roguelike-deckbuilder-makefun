@@ -139,6 +139,10 @@ h1.logo{font-size:104px;letter-spacing:10px;line-height:1;background:linear-grad
 .potion.empty{border-color:#574433;opacity:.4;cursor:default;font-size:18px;color:#8a7455}
 #stage.shake{animation:shake .38s}
 @keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,-3px)}80%{transform:translate(5px,3px)}}
+#incoming{position:absolute;left:64px;bottom:196px;background:#2a0f08ee;border:2px solid var(--red);color:#ffb09a;border-radius:12px;padding:7px 13px;font-size:18px;font-weight:bold;z-index:8;box-shadow:0 8px 20px #000a}
+#incoming.safe{border-color:var(--teal);color:#a8ecd9;background:#0d2a24ee}
+.cardfly{position:absolute;z-index:60;pointer-events:none;transition:all .38s ease-in}
+.enemy.lunge{transform:translateX(-34px) scale(1.04)}
 .shockwave{position:absolute;left:62%;top:45%;width:60px;height:60px;border:6px solid #ffb347;border-radius:50%;transform:translate(-50%,-50%);z-index:36;pointer-events:none;animation:shock .7s ease-out forwards}
 @keyframes shock{from{width:60px;height:60px;opacity:.95}to{width:980px;height:980px;opacity:0;border-width:2px}}
 </style></head><body>
@@ -188,6 +192,8 @@ const CARDS={
  ashWall:{name:'Ashen Bulwark',cost:1,type:'skill',rarity:'uncommon',icon:'🧱',target:'self',desc:(u,p)=>`Gain <b>${p.blk((u?3:2)*p.ash)}</b> Block — ${u?3:2} per Ash you hold.`,play:c=>gainBlock((u(c)?3:2)*G.ash)},
  echo:{name:'Ember Echo',cost:1,type:'power',rarity:'rare',icon:'🔁',target:'self',desc:u=>`Whenever you <b>detonate</b>, draw <b>${u?3:2}</b> cards and gain <b>1 Energy</b>.`,play:c=>{B.echo+=u(c)?2:1;log('Your detonations will echo!')}},
  quench:{name:'Quench',cost:0,type:'skill',rarity:'common',icon:'💧',target:'self',desc:u=>`Clear your Ash. Heal <b>${u?3:2}</b> HP per Ash cleared.`,play:c=>{const n=G.ash;G.ash=0;log(`You quench ${n} Ash into healing.`);healPlayer(n*(u(c)?3:2))}},
+ ward:{name:'Ashen Ward',cost:1,type:'power',rarity:'uncommon',icon:'🕯',target:'self',desc:u=>`At the start of your turn, gain <b>${u?6:4} Block</b>.`,play:c=>{B.ward+=u(c)?6:4;log('The ward kindles.')}},
+ siphon:{name:'Ember Siphon',cost:1,type:'attack',rarity:'uncommon',icon:'🩸',target:'enemy',desc:(u,p)=>`Deal <b>${p.dmg(u?9:7)}</b> damage. Heal <b>1</b> per <b>2 Ash</b> you hold.`,play:(c,t)=>{hitEnemy(t,u(c)?9:7);healPlayer(Math.floor(G.ash/2))}},
  bulwark:{name:'Bulwark Oath',cost:1,type:'power',rarity:'uncommon',icon:'🏰',target:'self',desc:u=>`Gain <b>${u?2:1} Dexterity</b>: Block cards give more.`,play:c=>{G.dex+=u(c)?2:1;log(`Dexterity +${u(c)?2:1}`)}},
 };
 const u=c=>c.up?1:0;
@@ -206,6 +212,8 @@ const RELICS={
  boots:{icon:'🥾',name:'Ashwalker Boots',desc:'Heal 4 HP after every battle.'},
  lens:{icon:'🔍',name:'Focusing Lens',desc:'Draw 1 extra card on your first turn.'},
  crown:{icon:'👑',name:'Cracked Crown',desc:'Detonations deal +5 damage.'},
+ bell:{icon:'🔔',name:'Detonation Bell',desc:'Detonations grant 1 Energy.'},
+ coal:{icon:'⚫',name:'Living Coal',desc:'The first card you play each turn adds +1 extra Ash.'},
 };
 /* ---------- enemies ---------- */
 const FOES={
@@ -305,7 +313,7 @@ function startBattle(type){
  else if(floor<=1)ids=[pick(['imp','acolyte']),pick(['imp','hound'])];
  else if(floor<=3)ids=[pick(['hound','wraith','acolyte']),pick(['imp','hound','wraith'])];
  else ids=[pick(['wraith','hound']),pick(['acolyte','wraith']),pick(['imp','hound'])];
- B={type,enemies:ids.map(id=>makeEnemy(id,floor)),draw:shuffle(G.deck.map(c=>({...c}))),hand:[],discard:[],ashpile:[],energy:3,turn:1,phoenix:0,furnace:0,echo:0,over:false};
+ B={type,enemies:ids.map(id=>makeEnemy(id,floor)),draw:shuffle(G.deck.map(c=>({...c}))),hand:[],discard:[],ashpile:[],energy:3,turn:1,phoenix:0,furnace:0,echo:0,ward:0,coalUsed:false,over:false};
  if(type==='elite'){const e=B.enemies[0];e.affix=pick(['thorns','fury','ward']);if(e.affix==='fury')e.str+=2;if(e.affix==='ward')e.block=15;log(`${e.name} bears the ${e.affix.toUpperCase()} affix!`)}
  G.ash=hasRelic('core')?3:0;G.str=0;G.dex=0;G.block=0;G.weak=0;G.vuln=0;
  B.enemies.forEach(rollIntent);
@@ -341,6 +349,7 @@ function hitEnemy(e,base){
  if(e.affix==='thorns'&&dmg>0&&e.hp>0)hurtPlayer(2,'🌵 Thorns');
  log(`${e.name} takes ${dmg}${blocked?` (${blocked} blocked)`:''}.`);
  if(e.hp<=0){e.hp=0;G.kills++;sfx.die();log(`${e.name} crumbles to ash!`)}
+ else if(e.id==='boss'&&!e.enraged&&e.hp<=e.maxhp/2){e.enraged=true;e.str+=3;e.block+=15;banner('🔥 VORATH ENRAGES 🔥');shake();log('VORATH ENRAGES! Strength +3, Block +15.')}
 }
 function addAsh(n){
  for(let i=0;i<n;i++){
@@ -357,6 +366,7 @@ function detonate(){
  log(`ASH DETONATION! ${dmg} damage to all enemies! Burned cards reform in your discard.`);B.discard.push(...B.ashpile);B.ashpile=[];
  [...B.enemies].forEach(e=>{if(e.hp>0){const saveStr=G.str,saveWeak=G.weak;G.str=0;G.weak=0;hitEnemy(e,dmg);G.str=saveStr;G.weak=saveWeak;applyStatus(e,'burn',2)}});
  if(B.echo>0){drawCards(B.echo===1?2:3);B.energy+=1;log('Ember Echo: draw and +1 Energy!')}
+ if(hasRelic('bell')){B.energy+=1;log('🔔 The bell tolls: +1 Energy.')}
  if(hasRelic('idol'))healPlayer(3);
  if(B.phoenix>0)healPlayer(4);
 }
@@ -377,12 +387,17 @@ function playCard(idx,target){
  const def=CARDS[c.id];
  if(B.energy<def.cost){toast('Not enough Energy!');return}
  B.energy-=def.cost;
+ const cardEl=document.querySelectorAll('#hand .card')[idx];
+ if(cardEl){const st=$('#stage'),r=cardEl.getBoundingClientRect(),sr=st.getBoundingClientRect(),sc=sr.width/1280;
+  const fly=cardEl.cloneNode(true);fly.classList.add('cardfly');fly.style.left=((r.left-sr.left)/sc)+'px';fly.style.top=((r.top-sr.top)/sc)+'px';fly.style.margin='0';fly.style.transform='rotate(0deg)';
+  st.appendChild(fly);requestAnimationFrame(()=>{fly.style.left='560px';fly.style.top='150px';fly.style.transform='scale(1.12) rotate(-3deg)';fly.style.opacity='0'});setTimeout(()=>fly.remove(),420)}
  B.hand.splice(idx,1);selCard=-1;G.cardsPlayed++;
  sfx.play();
  log(`You play ${def.name}${c.up?'+':''}.`);
  def.play(c,target);
  B.ashpile.push(c);
  addAsh(1);
+ if(hasRelic('coal')&&!B.coalUsed){B.coalUsed=true;addAsh(1);log('⚫ Living Coal adds extra Ash.')}
  if(!checkBattleEnd())render();
 }
 function clickCard(idx){
@@ -399,7 +414,8 @@ function clickEnemy(i){
  const e=B.enemies[i];if(e.hp<=0)return;
  playCard(selCard,e);
 }
-function hurtPlayer(dmg,src){
+function hurtPlayer(dmg,src,srcEnemy){
+ if(srcEnemy){const el=document.querySelectorAll('.enemy')[B.enemies.indexOf(srcEnemy)];if(el){el.classList.add('lunge');setTimeout(()=>el.classList.remove('lunge'),260)}}
  if(G.vuln>0)dmg=Math.floor(dmg*1.5);
  const blocked=Math.min(G.block,dmg);G.block-=blocked;dmg-=blocked;
  G.hp-=dmg;
@@ -420,8 +436,8 @@ async function endTurn(){
   if(e.burn>0){e.hp-=e.burn;const p=enemyPos(B.enemies.indexOf(e));floater(p.x,p.y,'🔥 -'+e.burn,'hurt');log(`${e.name} burns for ${e.burn}.`);e.burn--;render();await wait(430);
    if(e.hp<=0){e.hp=0;G.kills++;log(`${e.name} burns away!`);render();continue}}
   const i=e.intent;
-  if(i.kind==='atk')hurtPlayer(e.weak>0?Math.floor(i.amt*0.75):i.amt,e.name);
-  else if(i.kind==='multi'){for(let h=0;h<i.hits;h++){hurtPlayer(e.weak>0?Math.floor(i.amt*0.75):i.amt,e.name);render();await wait(300);if(G.hp<=0)break}}
+  if(i.kind==='atk')hurtPlayer(e.weak>0?Math.floor(i.amt*0.75):i.amt,e.name,e);
+  else if(i.kind==='multi'){for(let h=0;h<i.hits;h++){hurtPlayer(e.weak>0?Math.floor(i.amt*0.75):i.amt,e.name,e);render();await wait(300);if(G.hp<=0)break}}
   else if(i.kind==='def'){e.block+=i.amt;log(`${e.name} gains ${i.amt} Block.`)}
   else if(i.kind==='buff'){e.str+=i.amt;log(`${e.name} gains ${i.amt} Strength.`)}
   else if(i.kind==='weak'){G.weak+=i.amt;log(`You are Weakened (${i.amt}).`)}
@@ -433,7 +449,8 @@ async function endTurn(){
  }
  if(checkBattleEnd()){busy=false;return}
  // new player turn
- B.turn++;B.energy=3;G.block=0;
+ B.turn++;B.energy=3;G.block=0;B.coalUsed=false;
+ if(B.ward>0)gainBlock(B.ward);
  if(G.weak>0)G.weak--;if(G.vuln>0)G.vuln--;
  if(B.furnace>0)addAsh(B.furnace);
  drawCards(5);
@@ -582,6 +599,7 @@ function renderBattle(){
    <div class="hpbar"><div class="hpfill hero" style="width:${clamp(G.hp/G.maxhp*100,0,100)}%"></div><div class="hptext">${Math.max(0,G.hp)} / ${G.maxhp}</div></div>
    <div class="statusrow">${statusChips(G,true)}</div></div>
   ${G.block>0?`<div id="blockbadge">⛨ ${G.block}</div>`:''}
+  ${(()=>{let inc=0;for(const e of B.enemies){if(e.hp<=0||!e.intent)continue;if(e.intent.kind==='atk'||e.intent.kind==='multi'){let d=e.weak>0?Math.floor(e.intent.amt*0.75):e.intent.amt;if(G.vuln>0)d=Math.floor(d*1.5);inc+=d*e.intent.hits}}const net=Math.max(0,inc-G.block);return inc>0?`<div id="incoming" class="${net===0?'safe':''}">⚔ Incoming ${inc}${G.block>0?` · ⛨ blocks ${Math.min(G.block,inc)} · <b>${net} through</b>`:''}</div>`:''})()}
   <div id="enemies">${enemies}</div>
  </div>
  ${targetable?`<div id="hint">Choose a target for ${CARDS[B.hand[selCard].id].name} — click an enemy, ←/→ + Enter, Esc to cancel</div>`:''}
